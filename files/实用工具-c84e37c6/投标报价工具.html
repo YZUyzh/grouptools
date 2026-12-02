@@ -174,7 +174,7 @@ dialog::backdrop{background:#18223461;backdrop-filter:blur(3px)}
     <div class="brand"><div class="brand-mark">ϟ</div><div><strong>电力小分队</strong><small>BIDDING WORKSPACE</small></div></div>
     <div class="side-label"><span>投标项目</span><button id="newProject" class="btn small ghost">＋ 新建</button></div>
     <nav id="projectNav" class="scroll" aria-label="项目列表"></nav>
-    <div class="side-foot">独立报价 · 假想方案<small>PRICE SCORE / V1.2</small></div>
+    <div class="side-foot">独立报价 · 假想方案<small>PRICE SCORE / V1.3</small></div>
   </aside>
   <main>
     <header class="topbar">
@@ -197,17 +197,17 @@ dialog::backdrop{background:#18223461;backdrop-filter:blur(3px)}
           <label class="field span2">超限处理<select id="capPolicy"><option value="warn">仅提示，仍按勾选参与计算</option><option value="exclude">超限不参与评审及基准价计算</option></select></label>
         </div>
         <div class="param-grid">
-          <label class="field span2">评审办法<select id="method"><option value="interval">区间平均价浮动法</option><option value="simple">简单算术平均值法</option></select></label>
+          <label class="field span2">评审办法<select id="method"><option value="interval">区间平均价浮动法</option><option value="composite">区间复合平均价法</option><option value="simple">简单算术平均值法</option></select></label>
           <label class="field">价格权重（%）<input id="weight" type="number" min="0" max="100" step="0.1"></label>
           <label class="field">n1（报价≥基准价）<input id="n1" type="number" min="0" step="0.01"></label>
           <label class="field">n2（报价&lt;基准价）<input id="n2" type="number" min="0" step="0.01"></label>
-          <label class="field">W1（%）<input id="w1" type="number" step="0.1"></label>
-          <label class="field">W2（%）<input id="w2" type="number" step="0.1"></label>
+          <label class="field">W1 / b（%）<input id="w1" type="number" step="0.1"></label>
+          <label class="field">W2 / c（%）<input id="w2" type="number" step="0.1"></label>
           <label class="field">C（%）<input id="c" type="number" step="0.1"></label>
           <div class="actions" style="align-self:end"><button id="resetParams" class="btn small">恢复默认</button></div>
         </div>
         <div class="actions" style="justify-content:space-between;margin-top:8px">
-          <span class="hint">W1=-15 表示 -0.15。每轮独立保存参数、限价和多份假想方案。</span>
+          <span class="hint">W1=-15 表示 -0.15。复合平均价法中 b=W1、c=W2，不使用 C，基准价系数固定95%。每轮独立保存参数、限价和多份假想方案。</span>
           <button id="deleteProject" class="btn small ghost danger no-print">删除项目</button>
         </div>
       </div>
@@ -311,6 +311,10 @@ dialog::backdrop{background:#18223461;backdrop-filter:blur(3px)}
           <p>按上表剔除后，计算剩余 X 个投标人的评标价算术平均值 A1；M≤5 时 X=M。</p>
           <p>有效投标人满足严格开区间：<code>A1×(1+W1) &lt; 评标价 &lt; A1×(1+W2)</code>。区间内无人时，全部剩余 X 个投标人为有效投标人，已剔除极值者不重新纳入。</p>
           <p>有效投标人报价平均值为 A2；<code>基准价=A2×(1−C)</code>。默认 n1=1、n2=0.5、W1=−0.15、W2=0.1、C=0；界面按百分数输入 W1=−15、W2=10、C=0。</p>
+          <h3>1b. 区间复合平均价法</h3>
+          <p>计算全部进入详评者报价的算术平均值 A1，判定是否存在报价落在闭区间 <code>[A1×(1+b), A1×(1+c)]</code> 内（界面中 b=W1，c=W2，默认 b=−30、c=20）。</p>
+          <p>若存在区间内报价：<code>基准价=区间内报价平均值×95%</code>。<br>若全部在区间外：<code>基准价=(A1+全部报价最低值)/2×95%</code>。</p>
+          <p>评标价≥基准价时 n=n1（默认0.5），否则 n=n2（默认0.3）。价格分按共同评分公式计算，小于0取0。该方法不剔除极值，不使用 C。</p>
           <h3>2. 简单算术平均值法</h3>
           <p>全部进入详评者报价的算术平均值为基准价；不剔除、不筛选、不使用 C。默认 n1=1、n2=1。</p>
           <h3>共同评分公式</h3>
@@ -325,7 +329,7 @@ dialog::backdrop{background:#18223461;backdrop-filter:blur(3px)}
           <p>对手报价仅为假设，策略仅用于我方独立决策；压力测试不是概率或最坏情况预测，有限采样不保证全局最优，需核实成本、利润、异常低价审查和履约风险。</p>
         </section>
       </div>
-      <footer class="footer"><span id="footerInfo"></span><span>紧凑工作台 / V1.2</span></footer>
+      <footer class="footer"><span id="footerInfo"></span><span>紧凑工作台 / V1.3</span></footer>
     </section>
   </main>
 </div></div>
@@ -384,17 +388,21 @@ const DEFAULT_REPO={owner:"YZUyzh",repo:"grouptools",branch:"main",file:"bidding
 const STATE_KEY="bidding-price-workspace-v1",REPO_KEY="bidding-price-repo-v1";
 const MAX_BIDDERS=500,MAX_ROUNDS=100,MAX_PROJECTS=100,MAX_SCENARIOS=200;
 const PASS_ITERATIONS=210000,MIN_PASS_LENGTH=6;
+const COMPOSITE_RATIO=0.95;
+const METHOD_NAMES={interval:"区间平均价",simple:"简单平均值",composite:"区间复合平均价"};
 const $=id=>document.getElementById(id);
 const clone=x=>JSON.parse(JSON.stringify(x));
 const uid=()=>crypto.randomUUID();
 const isNum=n=>typeof n==="number"&&Number.isFinite(n);
 const fmt=(n,d=2)=>isNum(n)?n.toLocaleString("zh-CN",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
 const average=arr=>arr.reduce((s,b)=>s+b.price/arr.length,0);
-const defaults=m=>m==="interval"?{n1:1,n2:.5,w1:-15,w2:10,c:0}:{n1:1,n2:1,w1:-15,w2:10,c:0};
+const defaults=m=>m==="interval"?{n1:1,n2:.5,w1:-15,w2:10,c:0}
+  :m==="composite"?{n1:.5,n2:.3,w1:-30,w2:20,c:0}
+  :{n1:1,n2:1,w1:-15,w2:10,c:0};
 function makeRound(name="第1轮"){
   return{
     id:uid(),name,method:"interval",weight:100,cap:null,capPolicy:"warn",
-    params:{interval:defaults("interval"),simple:defaults("simple")},
+    params:{interval:defaults("interval"),simple:defaults("simple"),composite:defaults("composite")},
     bidders:[
       {id:uid(),name:"我方",own:true,qualified:true,price:100},
       {id:uid(),name:"投标人1",own:false,qualified:true,price:105},
@@ -421,10 +429,11 @@ function validateParams(p){
   assert((out.n1===null||out.n1>=0)&&(out.n2===null||out.n2>=0),"n1/n2不得为负。");return out;
 }
 function validateConfig(r){
-  assert(r&&["interval","simple"].includes(r.method),"评分办法无效。");
+  assert(r&&["interval","simple","composite"].includes(r.method),"评分办法无效。");
   assert(r.weight===null||(isNum(r.weight)&&r.weight>=0&&r.weight<=100),"权重无效。");
   assert(r.params&&r.params.interval&&r.params.simple,"缺少参数。");
-  const params={interval:validateParams(r.params.interval),simple:validateParams(r.params.simple)};
+  const params={interval:validateParams(r.params.interval),simple:validateParams(r.params.simple),
+    composite:validateParams(r.params.composite||defaults("composite"))};
   assert(Array.isArray(r.bidders)&&r.bidders.length>=1&&r.bidders.length<=MAX_BIDDERS,"投标人数量无效。");
   const bidders=r.bidders.map(b=>{
     assert(b&&typeof b.own==="boolean"&&typeof b.qualified==="boolean","投标人标记无效。");
@@ -532,6 +541,20 @@ function calculate(r){
   if(r.method==="simple"){
     out.pool=participants;out.effective=participants;out.a1=average(participants);out.a2=out.a1;base=out.a1;
     participants.forEach(b=>setStatus(b,"参与算术平均"));
+  }else if(r.method==="composite"){
+    if(![p.w1,p.w2].every(isNum)||p.w1<=-100||p.w1>=p.w2){out.error="需满足 b>-100% 且 b<c。";return out;}
+    out.pool=participants;out.low=0;out.high=0;
+    out.a1=average(participants);
+    out.lower=out.a1*(1+p.w1/100);out.upper=out.a1*(1+p.w2/100);
+    const eps=1e-9*out.a1;
+    const inside=participants.filter(b=>b.price>=out.lower-eps&&b.price<=out.upper+eps);
+    out.minPrice=Math.min(...participants.map(b=>b.price));
+    out.noneInside=inside.length===0;
+    out.effective=inside;
+    out.a2=inside.length?average(inside):(out.a1+out.minPrice)/2;
+    base=out.a2*COMPOSITE_RATIO;
+    const ids=new Set(inside.map(b=>b.id));
+    participants.forEach(b=>setStatus(b,ids.has(b.id)?"区间内有效样本":"区间外"));
   }else{
     if(![p.w1,p.w2,p.c].every(isNum)||p.w1<=-100||p.w1>=p.w2||p.c>=100){out.error="需满足 W1>-100%、W1<W2、C<100%。";return out;}
     const m=participants.length,[low,high]=m<=5?[0,0]:m<=10?[1,1]:m<=20?[1,2]:m<=30?[2,3]:[3,4];
@@ -568,6 +591,15 @@ function summaryFor(config){
 function traceText(res,r,unit){
   if(!res.valid)return "等待有效输入："+res.error;
   if(r.method==="simple")return "简单算术平均值：全部 "+res.m+" 个详评报价直接平均，基准价="+fmt(res.base)+" "+unit+"；不剔除，不使用 W1/W2/C。";
+  if(r.method==="composite"){
+    const q=r.params.composite;
+    return "① M="+res.m+"；A1="+fmt(res.a1)+" "+unit+"。"+
+      "\n② 闭区间 ["+fmt(res.lower)+", "+fmt(res.upper)+"]（b="+q.w1+"%，c="+q.w2+"%）；"+
+      (res.noneInside?"全部在区间外。":"区间内 "+res.effective.length+" 个："+res.effective.map(b=>b.name).join("、")+"。")+
+      "\n③ "+(res.noneInside
+        ?"基准价=(A1+最低价)/2×95%=("+fmt(res.a1)+"+"+fmt(res.minPrice)+")/2×95%="
+        :"基准价=区间内平均值×95%="+fmt(res.a2)+"×95%=")+fmt(res.base)+" "+unit+"。";
+  }
   return "① M="+res.m+"；剔除最低 "+res.low+"、最高 "+res.high+"；X="+res.pool.length+"；A1="+fmt(res.a1)+"。"+
     (res.trimmed.length?" 剔除："+res.trimmed.map(b=>b.name).join("、")+"。":"")+
     "\n② 严格区间 ("+fmt(res.lower)+", "+fmt(res.upper)+")；"+(res.fallback?"区间无人，回退全部 X 个。":"有效 "+res.effective.length+" 个。")+" A2="+fmt(res.a2)+"；样本："+res.effective.map(b=>b.name).join("、")+"。"+
@@ -584,7 +616,6 @@ function defaultScenarioName(){
 function storeScenario(name,noteText,result=null){
   const r=round();assert(r.scenarios.length<MAX_SCENARIOS,"本轮最多200份方案，请导出备份后清理。");
   const record={id:uid(),name:(name.trim()||defaultScenarioName()).slice(0,100),note:noteText.slice(0,500),createdAt:new Date().toISOString(),unit:project().unit,config:snapshotConfig(r),result:result?clone(result):null};
-  // 允许保存报价未完成草稿；非法负数等仍阻止保存。
   const clean=validateScenario(record);r.scenarios.push(clean);
   const persisted=save();renderScenarios();renderRounds();updateSummary();
   if(persisted)notice("已保存到“"+r.name+"”："+clean.name+"。与其他方案独立，JSON 导出也会包含。");
@@ -627,7 +658,7 @@ function renderScenarios(){
     const {res,own,score,rank}=summaryFor(s.config),tr=el("tr");
     const nameCell=el("td");nameCell.append(el("div","",s.name));if(s.note)nameCell.append(el("div","hint",s.note));tr.append(nameCell);
     const best=s.result?.best;
-    [new Date(s.createdAt).toLocaleString("zh-CN"),s.config.bidders.length+" / "+res.m,s.config.method==="interval"?"区间平均价":"简单平均值",fmt(s.config.cap)+" "+s.unit,res.valid?fmt(res.base):"输入待完善",fmt(own.price)+" "+s.unit,score?fmt(score.score)+" / "+rank:"—",best?fmt(best.price)+" / "+fmt(best.score):"未计算"].forEach(v=>tr.append(el("td","num",v)));
+    [new Date(s.createdAt).toLocaleString("zh-CN"),s.config.bidders.length+" / "+res.m,METHOD_NAMES[s.config.method],fmt(s.config.cap)+" "+s.unit,res.valid?fmt(res.base):"输入待完善",fmt(own.price)+" "+s.unit,score?fmt(score.score)+" / "+rank:"—",best?fmt(best.price)+" / "+fmt(best.score):"未计算"].forEach(v=>tr.append(el("td","num",v)));
     const op=el("td","no-print"),group=el("div","actions");
     group.append(button("查看",()=>viewScenario(s.id)),button("载入",()=>loadScenario(s.id)),button("改名",()=>renameScenario(s.id)),button("删除",()=>deleteScenario(s.id),"btn small ghost danger"));op.append(group);tr.append(op);box.append(tr);
   });
@@ -637,8 +668,8 @@ function viewScenario(id){
   const {res}=summaryFor(s.config),p=s.config.params[s.config.method];
   $("detailTitle").textContent=s.name;
   $("detailMeta").textContent=round().name+" · "+new Date(s.createdAt).toLocaleString("zh-CN")+" · "+(s.note||"无备注");
-  $("detailParams").textContent="单位："+s.unit+"；限价："+fmt(s.config.cap)+"；超限："+(s.config.capPolicy==="exclude"?"不参与":"仅提示")+"；权重："+fmt(s.config.weight,1)+"%。\n"+
-    "n1="+p.n1+"，n2="+p.n2+(s.config.method==="interval"?"，W1="+p.w1+"%，W2="+p.w2+"%，C="+p.c+"%":"")+"\n"+traceText(res,s.config,s.unit)+(res.tie?"\n注意：极值边界同价。":"");
+  $("detailParams").textContent="办法："+METHOD_NAMES[s.config.method]+"；单位："+s.unit+"；限价："+fmt(s.config.cap)+"；超限："+(s.config.capPolicy==="exclude"?"不参与":"仅提示")+"；权重："+fmt(s.config.weight,1)+"%。\n"+
+    "n1="+p.n1+"，n2="+p.n2+(s.config.method!=="simple"?"，W1="+p.w1+"%，W2="+p.w2+"%"+(s.config.method==="interval"?"，C="+p.c+"%":""):"")+"\n"+traceText(res,s.config,s.unit)+(res.tie?"\n注意：极值边界同价。":"");
   const box=$("detailBidders");box.replaceChildren();
   s.config.bidders.forEach(b=>{
     const tr=el("tr",b.own?"own":""),sc=res.scores.get(b.id);
@@ -684,7 +715,8 @@ function renderFields(){
   $("projectName").value=p.name;$("priceUnit").value=p.unit;$("priceCap").value=r.cap??"";$("capPolicy").value=r.capPolicy;
   $("method").value=r.method;$("weight").value=r.weight??"";
   ["n1","n2","w1","w2","c"].forEach(k=>$(k).value=par[k]??"");
-  ["w1","w2","c"].forEach(k=>$(k).disabled=r.method==="simple");
+  $("w1").disabled=$("w2").disabled=r.method==="simple";
+  $("c").disabled=r.method!=="interval";
   [["sMin","min"],["sMax","max"],["sCost","cost"],["sTick","tick"],["sShock","shock"],["sSamples","samples"]].forEach(([id,k])=>$(id).value=r.strategy[k]??"");
   $("strategyName").value=r.scenarioLabel;$("scenarioName").value=r.scenarioLabel;$("scenarioNote").value=r.scenarioNote;
   $("priceHeading").textContent="评标总价（"+p.unit+"）";$("baseUnit").textContent=p.unit;updateSummary();
@@ -738,7 +770,7 @@ function renderComparison(){
   const box=$("roundComparison");box.replaceChildren();
   project().rounds.forEach(r=>{
     const {res,own,score,rank}=summaryFor(r),tr=el("tr",r.id===project().activeRound?"own":"");
-    [r.name,r.scenarios.length,r.method==="interval"?"区间平均价":"简单平均值",fmt(r.cap),res.m,res.valid?fmt(res.base):"输入待完善",fmt(own.price),score?fmt(score.score):"—",score?fmt(score.weighted):"—",rank||"—"].forEach(v=>tr.append(el("td","num",String(v))));box.append(tr);
+    [r.name,r.scenarios.length,METHOD_NAMES[r.method],fmt(r.cap),res.m,res.valid?fmt(res.base):"输入待完善",fmt(own.price),score?fmt(score.score):"—",score?fmt(score.weighted):"—",rank||"—"].forEach(v=>tr.append(el("td","num",String(v))));box.append(tr);
   });
 }
 function renderAll(){
@@ -765,7 +797,6 @@ function duplicateRound(){
   assert(project().rounds.length<MAX_ROUNDS,"每项目最多100轮。");
   const r=makeRound("第"+(project().rounds.length+1)+"轮");Object.assign(r,snapshotConfig(round()));
   r.scenarioLabel=round().scenarioLabel;r.scenarioNote=round().scenarioNote;
-  // 下一轮仅复制当前输入，历史方案继续留在原轮次。
   project().rounds.push(r);project().activeRound=r.id;return r;
 }
 $("duplicateRound").onclick=()=>{try{duplicateRound();save();renderAll();}catch(e){notice(e.message,true);}};
@@ -869,12 +900,10 @@ $("runStrategy").onclick=()=>{
     });
     assert(best,"没有有效候选，请调整范围。");
     let gap=0;for(let i=1;i<points.length;i++)gap=Math.max(gap,points[i].price-points[i-1].price);
-    // 持久化最多650个均匀图表点，避免方案历史体积过大。
     const chartPoints=[];
     const count=Math.min(points.length,650);
     for(let i=0;i<count;i++){const p=points[count===1?0:Math.round(i*(points.length-1)/(count-1))];chartPoints.push({price:p.price,score:p.score});}
     const result={best,count:points.length,gap,points:chartPoints};
-    // 先校验并建立方案，再把结果保留在草稿，确保打开后可恢复。
     const record=storeScenario(r.scenarioLabel||defaultScenarioName(),r.scenarioNote,result);
     r.lastResult=clone(result);const persisted=save();displayStrategy(result);
     if(persisted)notice("策略计算完成，已自动保存方案："+record.name+"。建议尚未应用；可在“轮内方案”查看。");
