@@ -370,6 +370,22 @@ RSS 不提供完整历史。API 完整扫描受时间窗口和条数上限限制
  </form>
  <h3>追踪关键词（<span id="trackCount">0</span> 个）</h3>
  <div id="trackRows"></div>
+ <h3>收录期刊白名单（EI / SCI / 北大核心 / 科技核心）</h3>
+ <p class="hint">关键词追踪与每日追踪综述只查找、展示命中白名单的文献，其他来源一律排除。内置核心期刊 <span id="coreBuiltin">0</span> 本（IEEE Trans 系列、Applied Energy、中国电机工程学报、电力系统自动化、电网技术等）；管理员可补充自定义条目，随共享配置发布。</p>
+ <details><summary>添加期刊到白名单</summary>
+  <form id="coreForm">
+   <label>期刊名称<input id="coreName" required></label>
+   <label>收录标签（至少勾选一项）</label>
+   <div class="actions" id="coreTags">
+    <label class="check"><input type="checkbox" value="EI">EI</label>
+    <label class="check"><input type="checkbox" value="SCI">SCI</label>
+    <label class="check"><input type="checkbox" value="北大核心">北大核心</label>
+    <label class="check"><input type="checkbox" value="科技核心">科技核心</label>
+   </div>
+   <div class="foot"><button class="btn primary">添加到白名单</button></div>
+  </form>
+ </details>
+ <div id="coreRows"></div>
  <h3>手动添加论文</h3>
  <form id="trackPaperForm">
   <div class="row">
@@ -439,7 +455,7 @@ let bridgeHosts=new Set(),storageError=false,db=null;
 const caches=new Map(),writes=new Map(),bridgeJobs=new Map(),cooldowns=new Map();
 
 function defaults(){
- return {version:11,updatedAt:"",journals:[],manual:{},tracks:[],trackPapers:[],
+ return {version:11,updatedAt:"",journals:[],manual:{},tracks:[],trackPapers:[],coreJournals:[],
   settings:{auto:true,concurrency:2,quick:100,months:12,limit:1000,cacheLimit:5000,pageSize:20}};
 }
 function scope(r=repo){return r.owner+"/"+r.repo+"/"+r.branch+"/"+r.path}
@@ -556,7 +572,8 @@ function cleanPaper(p){
   aliases:strings(p.aliases,150),
   dedupKeys:strings(p.dedupKeys,150),
   abstract:plain(p.abstract).slice(0,800),
-  trackId:String(p.trackId||"").slice(0,60)
+  trackId:String(p.trackId||"").slice(0,60),
+  coreTag:String(p.coreTag||"").slice(0,60)
  };
 }
 function sortPapers(a,b){
@@ -649,6 +666,10 @@ function validate(raw){
  const trackIDs=new Set(out.tracks.map(t=>t.id));
  out.trackPapers=deduplicate((Array.isArray(raw.trackPapers)?raw.trackPapers:[])
   .filter(p=>p&&trackIDs.has(String(p.trackId||""))).slice(0,1200)).items.slice(0,800);
+ out.coreJournals=(Array.isArray(raw.coreJournals)?raw.coreJournals:[]).slice(0,200).map(c=>({
+  name:plain(c?.name).slice(0,200),
+  tags:Array.isArray(c?.tags)?c.tags.filter(t=>["EI","SCI","北大核心","科技核心"].includes(t)).slice(0,4):[]
+ })).filter(c=>c.name&&c.tags.length);
  out.settings.auto=s.auto!==false;return out;
 }
 function cleanMarks(raw){
@@ -1554,6 +1575,7 @@ function filtered(){
 }
 function choose(id){
  current=id;page=1;filter="all";$("query").value="";$("mode").value="all";$("issue").replaceChildren();
+ if(id.startsWith("kw:"))write(APPKEY+"kwOpen",true);
  takeSnapshot();closeSidebar();renderView();$("scroll").scrollTop=0;
 }
 function applyUpdate(){
@@ -1605,6 +1627,67 @@ function cleanupDuplicates(){
 const PALETTE=["#7463b9","#417e68","#b9803a","#6b7fb3","#a86895","#6a9a58","#8d7cae","#c2a45e"];
 function escXML(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function todayISO(){return new Date().toISOString().slice(0,10)}
+/* 收录期刊白名单：关键词追踪与每日综述只查找、展示命中白名单的文献。 */
+const CORE_REGISTRY=[
+ {name:"中国电机工程学报",issns:["0258-8013"],aliases:["Proceedings of the CSEE"],tags:["EI","北大核心"]},
+ {name:"电力系统自动化",issns:["1000-1026"],aliases:["Automation of Electric Power Systems"],tags:["EI","北大核心"]},
+ {name:"电网技术",issns:["1000-3673"],aliases:["Power System Technology"],tags:["EI","北大核心"]},
+ {name:"电工技术学报",issns:["1000-6753"],aliases:["Transactions of China Electrotechnical Society"],tags:["EI","北大核心"]},
+ {name:"电力系统保护与控制",issns:["1674-3415"],aliases:["Power System Protection and Control","Protection and Control of Modern Power Systems"],tags:["北大核心","科技核心"]},
+ {name:"电力自动化设备",issns:["1006-6047"],aliases:["Electric Power Automation Equipment"],tags:["北大核心"]},
+ {name:"IEEE Transactions on Smart Grid",issns:["1949-3053","1949-3061"],tags:["SCI","EI"]},
+ {name:"IEEE Transactions on Power Systems",issns:["0885-8950","1558-0679"],tags:["SCI","EI"]},
+ {name:"IEEE Transactions on Sustainable Energy",issns:["1949-3029","1949-3037"],tags:["SCI","EI"]},
+ {name:"IEEE Transactions on Power Delivery",tags:["SCI","EI"]},
+ {name:"IEEE Transactions on Energy Conversion",tags:["SCI","EI"]},
+ {name:"IEEE Transactions on Industrial Electronics",tags:["SCI","EI"]},
+ {name:"IEEE Transactions on Power Electronics",tags:["SCI","EI"]},
+ {name:"IEEE Transactions on Industry Applications",tags:["SCI","EI"]},
+ {name:"IEEE Journal of Emerging and Selected Topics in Power Electronics",tags:["SCI","EI"]},
+ {name:"Applied Energy",issns:["0306-2619"],tags:["SCI","EI"]},
+ {name:"Energy",issns:["0360-5442"],tags:["SCI","EI"]},
+ {name:"Renewable Energy",issns:["0960-1481"],tags:["SCI","EI"]},
+ {name:"Energy Conversion and Management",tags:["SCI","EI"]},
+ {name:"Journal of Energy Storage",tags:["SCI","EI"]},
+ {name:"International Journal of Electrical Power & Energy Systems",issns:["0142-0615"],tags:["SCI","EI"]},
+ {name:"Electric Power Systems Research",issns:["0378-7796"],tags:["EI"]},
+ {name:"Journal of Modern Power Systems and Clean Energy",tags:["SCI"]},
+ {name:"CSEE Journal of Power and Energy Systems",tags:["EI"]},
+ {name:"Energies",tags:["SCI"]},
+ {name:"Processes",tags:["SCI"]},
+ {name:"Symmetry",tags:["SCI"]},
+ {name:"Communications Engineering",tags:["SCI"]},
+ {name:"Energy Reports",tags:["SCI"]},
+ {name:"Applied Sciences",tags:["SCI"]},
+ {name:"Power Grid Engineering Science",tags:["SCI"]},
+ {name:"高电压技术",issns:["1003-6520"],aliases:["High Voltage Engineering"],tags:["EI","北大核心"]},
+ {name:"电力建设",aliases:["Electric Power Construction"],tags:["北大核心","科技核心"]},
+ {name:"中国电力",aliases:["Electric Power"],tags:["北大核心","科技核心"]},
+ {name:"电力工程技术",aliases:["Electric Power Engineering Technology"],tags:["科技核心"]},
+ {name:"发电技术",aliases:["Power Generation Technology"],tags:["科技核心"]},
+ {name:"现代电力",aliases:["Modern Electric Power"],tags:["北大核心","科技核心"]},
+ {name:"智慧电力",aliases:["Smart Power"],tags:["科技核心"]},
+ {name:"电源学报",aliases:["Journal of Power Supply"],tags:["北大核心","科技核心"]},
+ {name:"太阳能学报",aliases:["Acta Energiae Solaris Sinica"],tags:["EI","北大核心"]},
+ {name:"动力工程学报",aliases:["Journal of Chinese Society of Power Engineering"],tags:["EI","北大核心"]},
+ {name:"南方电网技术",aliases:["Southern Power System Technology"],tags:["科技核心"]},
+ {name:"电网与清洁能源",aliases:["Advances of Power System & Hydroelectric Engineering"],tags:["科技核心"]}
+];
+function coreList(){return CORE_REGISTRY.concat(state.coreJournals||[])}
+function coreMatch(name,issnList){
+ const n=norm(name);if(!n)return null;
+ const set=(issnList||[]).map(issn).filter(Boolean);
+ for(const c of coreList()){
+  if((c.issns||[]).some(i=>set.includes(issn(i))))return c;
+  if([c.name,...(c.aliases||[])].some(x=>{const m=norm(x);return m&&m===n}))return c;
+ }
+ return null;
+}
+function coreTagOf(p){
+ if(p.coreTag)return p.coreTag;
+ if(!p.journal)return "";
+ const m=coreMatch(p.journal);return m?m.tags.join("/"):"";
+}
 function trackCache(){
  let c=read(key("trackCache"),null);
  if(!c||typeof c!=="object")c={};
@@ -1618,7 +1701,7 @@ function trackItems(trackId){
  return deduplicate([
   ...state.trackPapers.filter(p=>p.trackId===trackId),
   ...trackCache().papers.filter(p=>p.trackId===trackId)
- ]).items;
+ ]).items.filter(p=>coreTagOf(p));
 }
 function trackItemsAll(){return deduplicate([...state.trackPapers,...trackCache().papers]).items}
 function invertAbstract(idx){
@@ -1630,21 +1713,26 @@ function invertAbstract(idx){
 function crKwPaper(w,t){
  const d=doi(w.DOI);
  const abs=typeof w.abstract==="string"?plain(w.abstract).slice(0,600):"";
+ const m=coreMatch(w["container-title"]?.[0]||"",w.ISSN||[]);
  return {...cleanPaper({id:d||"kw:"+hash(t.id+"|"+plain(w.title?.[0]||"")),doi:d,
   title:w.title?.[0],
   authors:(w.author||[]).map(a=>a.name||[a.given,a.family].filter(Boolean).join(" ")).filter(Boolean),
   journal:w["container-title"]?.[0]||"Crossref",
   published:dp(w.published)||dp(w.issued),url:w.URL,
-  origin:"关键词追踪 · Crossref",abstract:abs}),trackId:t.id};
+  origin:"关键词追踪 · Crossref",abstract:abs,
+  coreTag:m?m.tags.join("/"):""}),trackId:t.id};
 }
 function oaKwPaper(w,t){
  const d=doi(w.doi);
+ const src=w.primary_location?.source||{};
+ const m=coreMatch(src.display_name||"",(src.issn||[]).concat(src.issn_l?[src.issn_l]:[]));
  return {...cleanPaper({id:d||"kw:"+hash(t.id+"|"+plain(w.title||w.display_name||"")),doi:d,
   title:w.title||w.display_name,
   authors:(w.authorships||[]).map(a=>a.author?.display_name||"").filter(Boolean),
-  journal:w.primary_location?.source?.display_name||"OpenAlex",
+  journal:src.display_name||"OpenAlex",
   published:w.publication_date,url:w.primary_location?.landing_page_url||"",
-  origin:"关键词追踪 · OpenAlex",abstract:invertAbstract(w.abstract_inverted_index)}),trackId:t.id};
+  origin:"关键词追踪 · OpenAlex",abstract:invertAbstract(w.abstract_inverted_index),
+  coreTag:m?m.tags.join("/"):""}),trackId:t.id};
 }
 function mergeSharedTrack(items){
  const before=new Set(state.trackPapers.map(p=>p.id));
@@ -1665,7 +1753,7 @@ async function scanTrackKeyword(t,toShared){
  const kw=t.keyword,items=[];
  try{
   const x=await cr("/works",{query:kw,rows:12,sort:"published",order:"desc",
-   select:"DOI,title,author,container-title,issued,published,URL,abstract"},null);
+   select:"DOI,title,author,container-title,issued,published,URL,ISSN,abstract"},null);
   for(const w of x.items||[])try{items.push(crKwPaper(w,t))}catch{}
  }catch{}
  try{
@@ -1673,28 +1761,32 @@ async function scanTrackKeyword(t,toShared){
    select:"id,doi,title,authorships,publication_date,primary_location,abstract_inverted_index"},null);
   for(const w of x.results||[])try{items.push(oaKwPaper(w,t))}catch{}
  }catch{}
- if(!items.length)return 0;
- const added=toShared?mergeSharedTrack(items):mergeLocalTrack(items);
+ if(!items.length)return{added:0,excluded:0};
+ /* 收录范围过滤：只保留命中 EI / SCI / 北大核心 / 科技核心 白名单的文献。 */
+ const matched=items.filter(p=>p.coreTag),excluded=items.length-matched.length;
+ if(!matched.length)return{added:0,excluded};
+ const added=toShared?mergeSharedTrack(matched):mergeLocalTrack(matched);
  if(toShared){t.lastSearch=todayISO();touch()}
  else{const c=trackCache();c.searched[t.id]=todayISO();write(key("trackCache"),c)}
- return added;
+ return{added,excluded};
 }
 async function searchTrack(id,toShared){
  const t=state.tracks.find(x=>x.id===id);if(!t)throw Error("关键词不存在。");
- toast("正在检索\""+t.keyword+"\"…");
- const n=await scanTrackKeyword(t,toShared);
+ toast("正在检索\""+t.keyword+"\"（仅保留 EI / SCI / 北大核心 / 科技核心 来源）…");
+ const r=await scanTrackKeyword(t,toShared);
+ const extra=r.excluded?"，已排除 "+r.excluded+" 条非核心来源":"";
  if(toShared){renderTrackRows();renderView();
-  toast("检索完成：新增 "+n+" 条到管理员草稿，点击\"保存到 GitHub\"发布。")}
+  toast("检索完成：新增 "+r.added+" 条到管理员草稿"+extra+"；点击\"保存到 GitHub\"发布。")}
  else{takeSnapshot();renderView();
-  toast("本机检索完成：新增 "+n+" 条（仅保存在本机）。")}
- return n;
+  toast("本机检索完成：新增 "+r.added+" 条"+extra+"（仅保存在本机）。")}
+ return r;
 }
 async function autoTrackScan(){
  const t0=todayISO(),cache=trackCache();
- let added=0,failed=0;
+ let added=0,failed=0,excluded=0;
  for(const t of state.tracks){
   if(cache.searched?.[t.id]===t0||cache.failed?.[t.id]===t0)continue;
-  try{added+=await scanTrackKeyword(t,false)}
+  try{const r=await scanTrackKeyword(t,false);added+=r.added;excluded+=r.excluded}
   catch(e){
    if(e?.name==="AbortError")continue;
    cache.failed[t.id]=t0;failed++;write(key("trackCache"),cache);
@@ -1704,7 +1796,7 @@ async function autoTrackScan(){
  if(added||failed){
   if(current.startsWith("kw:")){takeSnapshot();renderPapers()}
   if(readReviews().some(r=>r.date===t0))generateReview();
-  toast("关键词每日自动追踪完成：新增 "+added+" 条"+(failed?" · "+failed+" 个关键词今日检索失败（明日自动重试）":"")+"。");
+  toast("关键词每日自动追踪完成：新增 "+added+" 条"+(excluded?" · 已排除非核心来源 "+excluded+" 条":"")+(failed?" · "+failed+" 个关键词今日检索失败（明日自动重试）":"")+"。");
  }
 }
 function deleteTrackPaper(id){
@@ -1738,7 +1830,23 @@ function renderTrackRows(){
 function openTrackDialog(){
  requireAdmin();
  $("trackKeyword").value="";
- renderTrackRows();openDialog("trackDialog");
+ $("coreBuiltin").textContent=CORE_REGISTRY.length;
+ renderTrackRows();renderCoreRows();openDialog("trackDialog");
+}
+function renderCoreRows(){
+ const rows=$("coreRows");rows.replaceChildren();
+ const custom=state.coreJournals||[];
+ rows.append(el("p","hint","内置核心期刊 "+CORE_REGISTRY.length+" 本（不可删除）。\n自定义条目 "+custom.length+" 条："));
+ for(const c of custom){
+  const row=el("div","result"),copy=el("div","resultcopy");
+  copy.append(el("strong","",c.name),el("small","",c.tags.join(" / ")+" · 自定义"));
+  row.append(copy,button("删除",()=>{
+   if(!confirm("从白名单移除\""+c.name+"\"？"))return;
+   state.coreJournals=state.coreJournals.filter(x=>x!==c);
+   touch();renderCoreRows();renderView();
+  },"btn small danger"));
+  rows.append(row);
+ }
 }
 
 /* ============ 每日综述 ============ */
@@ -1749,7 +1857,7 @@ function ensureReview(auto){
   if(auto)toast("今日文献综述已自动生成，可在侧栏\"每日综述\"查看。");
  }
 }
-function allKnownPapers(){
+function allKnownRaw(){
  const seen=new Set(),out=[];
  for(const p of trackItemsAll()){if(!seen.has(p.id)){seen.add(p.id);out.push(p)}}
  for(const j of state.journals)for(const p of viewItems(j)){
@@ -1770,7 +1878,8 @@ function channelOf(p){
 }
 function generateReview(){
  const t0=todayISO();
- const items=allKnownPapers();
+ const raw=allKnownRaw();
+ const items=raw.filter(p=>coreTagOf(p)),excluded=raw.length-items.length;
  const days=[...Array(14)].map((_,i)=>{const d=new Date();d.setUTCDate(d.getUTCDate()-13+i);return d.toISOString().slice(0,10)});
  const perDay=days.map(d=>({label:d.slice(5),value:items.filter(p=>dateKey(p.published||"")===d).length}));
  const win=items.filter(p=>{const d=dateKey(p.published||"");return d>=days[0]&&d<=t0}).length;
@@ -1785,14 +1894,14 @@ function generateReview(){
  const channels=[...chCount.entries()].map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value);
  const latest=items.filter(p=>dateKey(p.published||""))
   .sort((a,b)=>dateKey(b.published).localeCompare(dateKey(a.published))).slice(0,12)
-  .map(p=>({title:p.title,journal:p.journal||"",published:p.published||"",url:p.url||"",track:p.trackId?trackName(p.trackId):""}));
+  .map(p=>({title:p.title,journal:p.journal||"",published:p.published||"",url:p.url||"",track:p.trackId?trackName(p.trackId):"",core:coreTagOf(p)}));
  const last7=perDay.slice(7).reduce((s,d)=>s+d.value,0),prev7=perDay.slice(0,7).reduce((s,d)=>s+d.value,0);
  const diff=last7-prev7,localNew=Math.max(0,trackItemsAll().length-state.trackPapers.length);
  const rev={
   id:"v:"+hash(t0+Date.now()),date:t0,generatedAt:new Date().toLocaleString("zh-CN"),
   total:items.length,window:win,perDay,topVenues,trackCounts,channels,latest,
   text:{
-   intro:"本综述由工作台每日自动汇总生成，覆盖期刊目录 "+state.journals.length+" 本、关键词论文追踪 "+state.tracks.length+" 个（共享论文 "+state.trackPapers.length+" 条，本机自动新增 "+localNew+" 条），去重后共纳入 "+items.length+" 条文献记录；近 14 天窗口内新增 "+win+" 条。图表与趋势基于全部已缓存题录计算，本机生成、不上传任何私人数据。",
+   intro:"本综述由工作台每日自动汇总生成，文献来源限定为 EI / SCI / 北大核心 / 科技核心收录期刊，其他来源一律排除"+(excluded?"（本次已排除 "+excluded+" 条非核心来源）":"")+"。汇总覆盖期刊目录 "+state.journals.length+" 本、关键词论文追踪 "+state.tracks.length+" 个（共享论文 "+state.trackPapers.length+" 条，本机自动新增 "+localNew+" 条），去重后共纳入 "+items.length+" 条核心范围内文献记录；近 14 天窗口内新增 "+win+" 条。图表与趋势基于全部已缓存题录计算，本机生成、不上传任何私人数据。",
    topics:(trackCounts.length&&trackCounts[0].value?("主题分布上，\""+trackCounts[0].label+"\"当前追踪到 "+trackCounts[0].value+" 篇论文。"):"尚未设置关键词追踪，可在侧栏\"＋追踪词\"添加。")+(topVenues.length?("来源最集中的期刊 / 平台为《"+topVenues[0].label+"》（"+topVenues[0].value+" 条）。"):"")+"最新题录见下方清单，可结合收藏与已读标记安排精读。",
    trend:"近 7 天新增 "+last7+" 条，前一个 7 天为 "+prev7+" 条（"+(diff>0?"增加 "+diff:diff<0?"减少 "+(-diff):"持平")+"）。"+(channels[0]&&channels[0].value?("主要来源渠道为 "+channels[0].label+"（"+channels[0].value+" 条）。建议持续关注三条主线：算力负荷与电网互动、算电协同调度与市场机制、数据中心灵活性的可验证交付。"):"")
   }
@@ -1850,8 +1959,8 @@ function renderReview(){
  const rev=list.find(r=>r.date===todayISO())||generateReview();
  const wrap=el("div","revwrap");
  const head=el("div","revhead"),ht=el("div");
- ht.append(el("h2","","每日文献综述 · "+rev.date));
- ht.append(el("div","revsub","生成时间："+rev.generatedAt+" · 数据范围：期刊目录 + 关键词论文追踪（本机自动汇总）"));
+ ht.append(el("h2","","每日追踪综述 · "+rev.date));
+ ht.append(el("div","revsub","生成时间："+rev.generatedAt+" · 数据范围：EI / SCI / 北大核心 / 科技核心收录期刊（本机自动汇总）"));
  head.append(ht);
  const acts=el("div","actions");
  acts.append(button("重新生成",()=>{generateReview();renderReview();toast("今日综述已重新生成。")}));
@@ -1887,7 +1996,7 @@ function renderReview(){
   const t=el(p.url?"a":"span","",p.title);
   if(p.url){t.href=p.url;t.target="_blank";t.rel="noopener noreferrer"}
   it.append(t);
-  it.append(el("small","",[p.journal,p.published,p.track].filter(Boolean).join(" · ")));
+  it.append(el("small","",[p.journal,p.published,p.track,p.core].filter(Boolean).join(" · ")));
   rl.append(it);
  }
  c4.append(rl);wrap.append(c4);
@@ -1902,8 +2011,8 @@ function printReview(rev){
  const line=svgLineChart(rev.perDay),bars=svgHBars(rev.topVenues),
   kbars=svgHBars(rev.trackCounts,"#417e68"),donut=svgDonut(rev.channels);
  const items=rev.latest.map(p=>'<div class="ri"><b>'+escXML(p.title)+"</b><small>"+
-  escXML([p.journal,p.published,p.track].filter(Boolean).join(" · "))+"</small></div>").join("");
- w.document.write('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>每日文献综述 '+
+  escXML([p.journal,p.published,p.track,p.core].filter(Boolean).join(" · "))+"</small></div>").join("");
+ w.document.write('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>每日追踪综述 '+
   escXML(rev.date)+'</title><style>body{font:13px/1.8 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#344054;max-width:760px;margin:26px auto;padding:0 16px}'+
   "h1{font-size:19px}h2{font-size:14px;margin:18px 0 8px}.sub{font-size:11px;color:#8995a6}"+
   ".grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.box{border:1px solid #e5e9f0;border-radius:8px;padding:10px}"+
@@ -1911,7 +2020,7 @@ function printReview(rev){
   ".legend{display:flex;gap:8px;flex-wrap:wrap;font-size:10px;color:#69758a}.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px}"+
   "p{font-size:12px;line-height:1.9}.ri{padding:6px 0;border-bottom:1px dashed #e5e9f0;font-size:12px}.ri small{display:block;color:#8995a6;font-size:10px}"+
   "@media print{body{margin:0}}</style></head><body>"+
-  "<h1>每日文献综述 · "+escXML(rev.date)+"</h1><div class=\"sub\">生成时间："+escXML(rev.generatedAt)+" · 电力小分队文献工作台</div>"+
+  "<h1>每日追踪综述 · "+escXML(rev.date)+"</h1><div class=\"sub\">生成时间："+escXML(rev.generatedAt)+" · 电力小分队文献工作台</div>"+
   "<h2>一、综述概览</h2><p>"+escXML(rev.text.intro)+"</p>"+
   "<h2>二、图表总览</h2><div class=\"grid\">"+
   '<div class="box"><h3>图1 · 近14天每日新增</h3>'+(line||"")+"</div>"+
@@ -1928,6 +2037,10 @@ function printReview(rev){
 function renderSidebar(){
  if(dragID)return;$("journals").replaceChildren();
  const count=Object.values(marks).filter(m=>m.favorite).length;
+ const revMain=button("",()=>choose("review"),"navmain");
+ revMain.append(el("strong","","每日追踪综述"),el("small","","EI / SCI / 北大核心 / 科技核心 · "+todayISO()));
+ const revNav=el("div","nav"+(current==="review"?" selected":""));
+ revNav.append(revMain);$("journals").append(revNav);
  const fav=el("div","nav"+(current==="favorites"?" selected":""));
  fav.append(button("☆ 我的收藏 · "+count,()=>choose("favorites"),"navmain"));$("journals").append(fav);
  state.journals.forEach((j,i)=>{
@@ -1959,32 +2072,33 @@ function renderSidebar(){
   }
   $("journals").append(row);
  });
+ const kwOpen=!!read(APPKEY+"kwOpen",false);
  const trackHead=el("div","sidehead");
- trackHead.append(el("span","","关键词追踪"));
- if(isAdmin())trackHead.append(button("＋ 追踪词",openTrackDialog,"btn primary small"));
+ const fold=button("",()=>{write(APPKEY+"kwOpen",!kwOpen);renderSidebar()},"btn small");
+ fold.textContent=(kwOpen?"▾":"▸")+" 关键词追踪";
+ trackHead.append(fold);
+ if(isAdmin())trackHead.append(button("＋",openTrackDialog,"btn primary small"));
  $("journals").append(trackHead);
- if(!state.tracks.length)$("journals").append(el("div","nav",button("（管理员可添加追踪关键词）","","navmain")));
- for(const t of state.tracks){
-  const row=el("div","nav"+(current==="kw:"+t.id?" selected":""));
-  const main=button("",()=>choose("kw:"+t.id),"navmain");
-  main.append(el("strong","",t.keyword),
-   el("small","",trackItems(t.id).length+" 篇论文"+(t.lastSearch?" · 检索于 "+t.lastSearch:"")));
-  row.append(main);
-  if(isAdmin())row.append(button("↻",()=>safe(()=>searchTrack(t.id,true)),"btn small"));
-  $("journals").append(row);
+ if(kwOpen){
+  if(!state.tracks.length)$("journals").append(el("div","nav",button("（管理员可添加追踪关键词）","","navmain")));
+  for(const t of state.tracks){
+   const row=el("div","nav"+(current==="kw:"+t.id?" selected":""));
+   const main=button("",()=>choose("kw:"+t.id),"navmain");
+   main.append(el("strong","",t.keyword),
+    el("small","",trackItems(t.id).length+" 篇论文"+(t.lastSearch?" · 检索于 "+t.lastSearch:"")));
+   row.append(main);
+   if(isAdmin())row.append(button("↻",()=>safe(()=>searchTrack(t.id,true)),"btn small"));
+   $("journals").append(row);
+  }
  }
- const revMain=button("",()=>choose("review"),"navmain");
- revMain.append(el("strong","","每日综述"),el("small","","自动汇总 · "+todayISO()));
- const revNav=el("div","nav"+(current==="review"?" selected":""));
- revNav.append(revMain);$("journals").append(revNav);
  $("counts").textContent=state.journals.length+" 本期刊 · "+state.tracks.length+" 个追踪词 · "+count+" 条私人收藏";
 }
 function renderHeading(){
  const j=currentJournal(),kw=current.startsWith("kw:");
- $("journalTitle").textContent=j?j.name:current==="review"?"每日文献综述":
+ $("journalTitle").textContent=j?j.name:current==="review"?"每日追踪综述":
   kw?"关键词追踪 · "+trackName(current.slice(3)):"我的收藏";
  $("journalMeta").textContent=j?[j.issns.join(" / "),"重复文献自动合并"].filter(Boolean).join(" · "):
-  current==="review"?"自动汇总期刊目录与关键词追踪 · 本机生成，每日更新":
+  current==="review"?"EI / SCI / 北大核心 / 科技核心收录范围 · 本机生成，每日更新":
   kw?"检索范围：Crossref / OpenAlex 开放数据 + 手动补录，不限左侧期刊目录":
   "私人收藏 · 自动去重 · 不上传共享配置";
  $("logs").hidden=!j;$("mode").hidden=!j;$("issue").hidden=!j||$("mode").value!=="issue";
@@ -2009,6 +2123,7 @@ function renderPapers(){
   for(const text of [current==="favorites"?p.journal:"",p.published||"日期未提供",p.volume?"Vol. "+p.volume:"",p.issue?"Issue "+p.issue:"",p.page?"页码 "+p.page:""].filter(Boolean))
    tags.append(el("span","tag",text));
   for(const source of p.sources.length?p.sources:[p.origin])tags.append(el("span","tag source",source));
+  if(current.startsWith("kw:")){const ct=coreTagOf(p);if(ct)tags.append(el("span","tag source","收录:"+ct))}
   card.append(tags);
   if(current.startsWith("kw:")&&p.abstract)card.append(el("div","kwabs",p.abstract));
   const actions=el("div","actions");
@@ -2497,13 +2612,23 @@ on("trackForm","submit",e=>{
  if(state.tracks.length>=50)throw Error("最多 50 个追踪关键词。");
  const t={id:"k:"+uid(),keyword:kw,lastSearch:""};
  state.tracks.push(t);renderTrackRows();
- toast("已添加关键词，正在检索 Crossref / OpenAlex…");
+ toast("已添加关键词，正在检索 Crossref / OpenAlex（仅保留核心收录来源）…");
  safe(async()=>{
-  const n=await searchTrack(t.id,true);
+  await searchTrack(t.id,true);
   renderTrackRows();
-  toast("检索完成：新增 "+n+" 条到管理员草稿，点击\"保存到 GitHub\"发布。");
  });
  $("trackKeyword").value="";
+});
+on("coreForm","submit",e=>{
+ e.preventDefault();requireAdmin();
+ const name=plain($("coreName").value);if(!name)throw Error("期刊名称不能为空。");
+ const tags=[...document.querySelectorAll("#coreTags input:checked")].map(n=>n.value);
+ if(!tags.length)throw Error("请至少勾选一个收录标签。");
+ if(coreList().some(c=>norm(c.name)===norm(name)))throw Error("该期刊已在白名单。");
+ if((state.coreJournals||[]).length>=200)throw Error("自定义白名单最多 200 条。");
+ state.coreJournals=[...(state.coreJournals||[]),{name,tags}];
+ touch();$("coreName").value="";renderCoreRows();
+ toast("已加入白名单草稿；保存到 GitHub 后全员生效。");
 });
 on("trackPaperForm","submit",e=>{
  e.preventDefault();requireAdmin();
@@ -2512,11 +2637,16 @@ on("trackPaperForm","submit",e=>{
  const title=plain($("trackPaperTitle").value);if(!title)throw Error("标题不能为空。");
  const link=$("trackPaperLink").value.trim(),d=doi(link),url=d?"":urlOf(link);
  if(link&&!d&&!url)throw Error("DOI 或链接无效。");
+ const venue=plain($("trackPaperJournal").value);
+ if(!venue)throw Error("请填写来源（期刊 / 会议 / 平台名称），用于核心收录范围校验。");
+ const cm=coreMatch(venue,[]);
+ if(!cm)throw Error("来源\""+venue+"\"不在 EI / SCI / 北大核心 / 科技核心 白名单内。请核对刊名，或先在\"收录期刊白名单\"中添加该期刊再补录。");
  const paper={...cleanPaper({id:d||"kw:"+hash(trackId+"|"+norm(title)),doi:d,title,
   authors:$("trackPaperAuthors").value.split(/;；\s*/).map(plain).filter(Boolean),
-  journal:plain($("trackPaperJournal").value)||"手动补录",
+  journal:venue,
   published:dateValue($("trackPaperDate").value),url,
-  origin:"关键词追踪 · 手动补录",abstract:$("trackPaperAbstract").value}),trackId};
+  origin:"关键词追踪 · 手动补录",abstract:$("trackPaperAbstract").value,
+  coreTag:cm.tags.join("/")}),trackId};
  state.trackPapers=deduplicate([...state.trackPapers,paper]).items.slice(0,800);
  touch();renderTrackRows();
  if(current==="kw:"+trackId)takeSnapshot();
