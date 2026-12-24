@@ -129,6 +129,24 @@ th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-a
 #toast.error{background:#fff4f6;border-color:#ead0d9}
 #toast.error #toastText{color:var(--bad)}
 #toastClose{position:absolute;top:3px;right:7px;border:0;background:none;font-size:20px;color:#ab95b4}
+.kwabs{font-size:11px;color:#8b94a6;line-height:1.7;margin:5px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.revwrap{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.revhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.revhead h2{margin:0;font-size:15px}
+.revsub{font-size:10px;color:var(--muted);margin-top:3px}
+.revcard{border:1px solid var(--line);border-radius:9px;padding:13px 15px}
+.revcard h3{margin:0 0 8px;font-size:12px;color:#6d7a92}
+.revcard p{margin:0 0 7px;font-size:12px;line-height:1.9;color:#4c5b74;white-space:pre-line}
+.chartgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:11px}
+.chartbox{border:1px solid var(--line);border-radius:8px;padding:10px}
+.chartbox h4{margin:0 0 7px;font-size:10px;color:#8b97a7;font-weight:600}
+.chartbox svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:9px;flex-wrap:wrap;font-size:10px;color:#8b97a7;margin-top:6px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.revlist{display:flex;flex-direction:column;gap:7px}
+.revitem{font-size:11.5px;line-height:1.7;color:#4c5b74;padding-bottom:7px;border-bottom:1px dashed #edf0f5;overflow-wrap:anywhere}
+.revitem small{display:block;font-size:10px;color:var(--muted)}
+#trackRows .result{padding:9px 0}
 #menu,#shade{display:none}
 body.focus .app{grid-template-columns:minmax(0,1fr)}
 body.focus aside{display:none}
@@ -151,7 +169,7 @@ body.focus aside{display:none}
   <div class="brand"><strong>电力小分队</strong><small>JOURNAL DESK / 文献工作台</small></div>
   <div class="sidehead"><span>共享期刊目录</span><button id="addJournal" class="btn primary small" data-admin hidden>＋ 搜索期刊</button></div>
   <nav id="journals"></nav>
-  <div class="sidefoot"><div id="counts"></div><div>V11 · 自动去重 · GitHub 管理</div></div>
+  <div class="sidefoot"><div id="counts"></div><div>V11 · 关键词追踪 · 每日综述 · GitHub 管理</div></div>
  </aside>
  <button id="shade" aria-label="关闭导航"></button>
  <main>
@@ -189,6 +207,7 @@ body.focus aside{display:none}
      <button id="manage" class="btn small" data-admin hidden>数据源 / 导入</button>
      <button id="logs" class="btn small">来源状态</button>
      <button id="remove" class="btn small danger" data-admin hidden>移除</button>
+     <div class="actions" id="kwActions" hidden><button id="trackScan" class="btn small">本机检索</button><button id="trackManage" class="btn small" data-admin hidden>管理追踪词</button></div>
     </div>
    </div>
    <div class="updatebar"><span id="pendingText">后台更新不重绘当前列表。</span><button id="applyUpdate" class="btn small" disabled>应用更新</button></div>
@@ -340,6 +359,34 @@ RSS 不提供完整历史。API 完整扫描受时间窗口和条数上限限制
  <label>脚本<textarea id="bridgeCode" rows="15" readonly></textarea></label>
 </dialog>
 
+<dialog id="trackDialog">
+ <div class="dialoghead"><h2>关键词论文追踪</h2><button class="btn" data-close>关闭 ×</button></div>
+ <p class="hint">按关键词追踪国内外相关论文：检索范围为 Crossref 与 OpenAlex 开放学术数据（含预印本、会议论文），不受左侧共享期刊目录限制；知网等中文库文献可用下方"手动添加论文"补录。管理员检索结果并入共享配置，"保存到 GitHub"后全员可见；访客的"本机检索"与每日自动追踪结果只保存在本机。</p>
+ <form id="trackForm">
+  <div class="actions">
+   <input id="trackKeyword" required placeholder="输入追踪关键词，如：算电协同 / data center power coordination" style="flex:1;min-width:180px">
+   <button class="btn primary">添加并立即检索</button>
+  </div>
+ </form>
+ <h3>追踪关键词（<span id="trackCount">0</span> 个）</h3>
+ <div id="trackRows"></div>
+ <h3>手动添加论文</h3>
+ <form id="trackPaperForm">
+  <div class="row">
+   <label>归属关键词<select id="trackPaperTrack"></select></label>
+   <label>日期（可空）<input id="trackPaperDate" placeholder="YYYY-MM-DD"></label>
+  </div>
+  <label>论文标题<input id="trackPaperTitle" required></label>
+  <div class="row">
+   <label>作者（分号分隔）<input id="trackPaperAuthors"></label>
+   <label>来源（期刊 / 会议 / 平台）<input id="trackPaperJournal"></label>
+  </div>
+  <label>DOI 或原文链接（可空）<input id="trackPaperLink"></label>
+  <label>摘要（可空）<textarea id="trackPaperAbstract" rows="3"></textarea></label>
+  <div class="foot"><button class="btn primary">保存论文</button></div>
+ </form>
+</dialog>
+
 <div id="toast" hidden><div id="toastText" role="status"></div><button id="toastClose">×</button></div>
 <input id="files" type="file" accept=".html,.htm,.xml,.rss,.atom,.ris,.enw,.txt,.net,.json" multiple hidden>
 <input id="backupFile" type="file" accept=".json" hidden>
@@ -392,7 +439,7 @@ let bridgeHosts=new Set(),storageError=false,db=null;
 const caches=new Map(),writes=new Map(),bridgeJobs=new Map(),cooldowns=new Map();
 
 function defaults(){
- return {version:11,updatedAt:"",journals:[],manual:{},
+ return {version:11,updatedAt:"",journals:[],manual:{},tracks:[],trackPapers:[],
   settings:{auto:true,concurrency:2,quick:100,months:12,limit:1000,cacheLimit:5000,pageSize:20}};
 }
 function scope(r=repo){return r.owner+"/"+r.repo+"/"+r.branch+"/"+r.path}
@@ -507,7 +554,9 @@ function cleanPaper(p){
   feedKey:String(p.feedKey||"").slice(0,3000),seenAt:Number(p.seenAt)||0,
   sources:strings(p.sources||[p.origin||p.source||"题录"],20),
   aliases:strings(p.aliases,150),
-  dedupKeys:strings(p.dedupKeys,150)
+  dedupKeys:strings(p.dedupKeys,150),
+  abstract:plain(p.abstract).slice(0,800),
+  trackId:String(p.trackId||"").slice(0,60)
  };
 }
 function sortPapers(a,b){
@@ -593,6 +642,13 @@ function validate(raw){
   concurrency:[1,2],quick:[50,100,200],months:[6,12,24],
   limit:[500,1000,3000,5000],cacheLimit:[2000,5000,10000],pageSize:[10,20,50]
  }))if(values.includes(+s[k]))out.settings[k]=+s[k];
+ out.tracks=(Array.isArray(raw.tracks)?raw.tracks:[]).slice(0,50).map(t=>({
+  id:goodID(String(t?.id||""))?String(t.id):"k:"+hash(String(t?.keyword||uid())),
+  keyword:plain(t?.keyword).slice(0,120),lastSearch:String(t?.lastSearch||"").slice(0,10)
+ })).filter(t=>t.keyword);
+ const trackIDs=new Set(out.tracks.map(t=>t.id));
+ out.trackPapers=deduplicate((Array.isArray(raw.trackPapers)?raw.trackPapers:[])
+  .filter(p=>p&&trackIDs.has(String(p.trackId||""))).slice(0,1200)).items.slice(0,800);
  out.settings.auto=s.auto!==false;return out;
 }
 function cleanMarks(raw){
@@ -1472,6 +1528,8 @@ function autoTick(){
 function mark(p){return marks[p.id]||{}}
 function takeSnapshot(){
  if(current==="favorites")snapshot=dedupFavorites().items;
+ else if(current==="review")snapshot=[];
+ else if(current.startsWith("kw:")){snapshot=trackItems(current.slice(3));pending.delete(current)}
  else{const j=currentJournal();snapshot=j?viewItems(j):[];pending.delete(current)}
 }
 function groups(){
@@ -1492,7 +1550,7 @@ function scoped(){
 function filtered(){
  const q=norm($("query").value);
  return scoped().filter(p=>(filter!=="unread"||!mark(p).read)&&(filter!=="favorite"||mark(p).favorite)&&
-  (!q||norm([p.title,p.doi,...p.authors].join(" ")).includes(q))).sort(sortPapers);
+  (!q||norm([p.title,p.doi,...p.authors,p.abstract||""].join(" ")).includes(q))).sort(sortPapers);
 }
 function choose(id){
  current=id;page=1;filter="all";$("query").value="";$("mode").value="all";$("issue").replaceChildren();
@@ -1543,6 +1601,329 @@ function cleanupDuplicates(){
  toast("清理完成，额外合并 "+count+" 个重复项。\n日常刷新和导入已经自动去重；每篇只保留一个主记录。");
 }
 
+/* ============ 关键词论文追踪 ============ */
+const PALETTE=["#7463b9","#417e68","#b9803a","#6b7fb3","#a86895","#6a9a58","#8d7cae","#c2a45e"];
+function escXML(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function todayISO(){return new Date().toISOString().slice(0,10)}
+function trackCache(){
+ let c=read(key("trackCache"),null);
+ if(!c||typeof c!=="object")c={};
+ if(!Array.isArray(c.papers))c.papers=[];
+ if(typeof c.searched!=="object"||!c.searched)c.searched={};
+ if(typeof c.failed!=="object"||!c.failed)c.failed={};
+ return c;
+}
+function trackName(id){return state.tracks.find(t=>t.id===id)?.keyword||"未知关键词"}
+function trackItems(trackId){
+ return deduplicate([
+  ...state.trackPapers.filter(p=>p.trackId===trackId),
+  ...trackCache().papers.filter(p=>p.trackId===trackId)
+ ]).items;
+}
+function trackItemsAll(){return deduplicate([...state.trackPapers,...trackCache().papers]).items}
+function invertAbstract(idx){
+ if(!idx)return "";
+ const arr=[];
+ for(const [word,positions]of Object.entries(idx))for(const i of positions)arr[i]=word;
+ return arr.join(" ").replace(/\s+/g," ").trim().slice(0,600);
+}
+function crKwPaper(w,t){
+ const d=doi(w.DOI);
+ const abs=typeof w.abstract==="string"?plain(w.abstract).slice(0,600):"";
+ return {...cleanPaper({id:d||"kw:"+hash(t.id+"|"+plain(w.title?.[0]||"")),doi:d,
+  title:w.title?.[0],
+  authors:(w.author||[]).map(a=>a.name||[a.given,a.family].filter(Boolean).join(" ")).filter(Boolean),
+  journal:w["container-title"]?.[0]||"Crossref",
+  published:dp(w.published)||dp(w.issued),url:w.URL,
+  origin:"关键词追踪 · Crossref",abstract:abs}),trackId:t.id};
+}
+function oaKwPaper(w,t){
+ const d=doi(w.doi);
+ return {...cleanPaper({id:d||"kw:"+hash(t.id+"|"+plain(w.title||w.display_name||"")),doi:d,
+  title:w.title||w.display_name,
+  authors:(w.authorships||[]).map(a=>a.author?.display_name||"").filter(Boolean),
+  journal:w.primary_location?.source?.display_name||"OpenAlex",
+  published:w.publication_date,url:w.primary_location?.landing_page_url||"",
+  origin:"关键词追踪 · OpenAlex",abstract:invertAbstract(w.abstract_inverted_index)}),trackId:t.id};
+}
+function mergeSharedTrack(items){
+ const before=new Set(state.trackPapers.map(p=>p.id));
+ let added=0;
+ for(const p of items)if(!before.has(p.id)){before.add(p.id);state.trackPapers.push(p);added++}
+ if(state.trackPapers.length>800)state.trackPapers.length=800;
+ return added;
+}
+function mergeLocalTrack(items){
+ const cache=trackCache();
+ const before=new Set(deduplicate([...state.trackPapers,...cache.papers]).items.map(p=>p.id));
+ let added=0;
+ for(const p of items)if(!before.has(p.id)){before.add(p.id);cache.papers.push(p);added++}
+ cache.papers=deduplicate(cache.papers).items.slice(0,1000);
+ return added;
+}
+async function scanTrackKeyword(t,toShared){
+ const kw=t.keyword,items=[];
+ try{
+  const x=await cr("/works",{query:kw,rows:12,sort:"published",order:"desc",
+   select:"DOI,title,author,container-title,issued,published,URL,abstract"},null);
+  for(const w of x.items||[])try{items.push(crKwPaper(w,t))}catch{}
+ }catch{}
+ try{
+  const x=await oa("/works",{search:kw,"per-page":12,sort:"publication_date:desc",
+   select:"id,doi,title,authorships,publication_date,primary_location,abstract_inverted_index"},null);
+  for(const w of x.results||[])try{items.push(oaKwPaper(w,t))}catch{}
+ }catch{}
+ if(!items.length)return 0;
+ const added=toShared?mergeSharedTrack(items):mergeLocalTrack(items);
+ if(toShared){t.lastSearch=todayISO();touch()}
+ else{const c=trackCache();c.searched[t.id]=todayISO();write(key("trackCache"),c)}
+ return added;
+}
+async function searchTrack(id,toShared){
+ const t=state.tracks.find(x=>x.id===id);if(!t)throw Error("关键词不存在。");
+ toast("正在检索\""+t.keyword+"\"…");
+ const n=await scanTrackKeyword(t,toShared);
+ if(toShared){renderTrackRows();renderView();
+  toast("检索完成：新增 "+n+" 条到管理员草稿，点击\"保存到 GitHub\"发布。")}
+ else{takeSnapshot();renderView();
+  toast("本机检索完成：新增 "+n+" 条（仅保存在本机）。")}
+ return n;
+}
+async function autoTrackScan(){
+ const t0=todayISO(),cache=trackCache();
+ let added=0,failed=0;
+ for(const t of state.tracks){
+  if(cache.searched?.[t.id]===t0||cache.failed?.[t.id]===t0)continue;
+  try{added+=await scanTrackKeyword(t,false)}
+  catch(e){
+   if(e?.name==="AbortError")continue;
+   cache.failed[t.id]=t0;failed++;write(key("trackCache"),cache);
+  }
+  await new Promise(r=>setTimeout(r,400));
+ }
+ if(added||failed){
+  if(current.startsWith("kw:")){takeSnapshot();renderPapers()}
+  if(readReviews().some(r=>r.date===t0))generateReview();
+  toast("关键词每日自动追踪完成：新增 "+added+" 条"+(failed?" · "+failed+" 个关键词今日检索失败（明日自动重试）":"")+"。");
+ }
+}
+function deleteTrackPaper(id){
+ requireAdmin();
+ if(!confirm("从追踪结果中删除该论文？"))return;
+ state.trackPapers=state.trackPapers.filter(p=>p.id!==id);
+ const c=trackCache();c.papers=c.papers.filter(p=>p.id!==id);
+ write(key("trackCache"),c);
+ touch();takeSnapshot();renderView();
+}
+function renderTrackRows(){
+ const rows=$("trackRows");rows.replaceChildren();
+ $("trackCount").textContent=state.tracks.length;
+ for(const t of state.tracks){
+  const row=el("div","result"),copy=el("div","resultcopy");
+  copy.append(el("strong","",t.keyword),
+   el("small","",trackItems(t.id).length+" 篇论文"+(t.lastSearch?" · 管理员最近检索 "+t.lastSearch:"")));
+  const acts=el("div","actions");
+  acts.append(button("检索到草稿",()=>safe(()=>searchTrack(t.id,true)),"btn small"));
+  acts.append(button("删除",()=>{
+   if(!confirm("删除追踪词\""+t.keyword+"\"？其共享论文一并删除，本机缓存结果保留。"))return;
+   state.tracks=state.tracks.filter(x=>x.id!==t.id);
+   state.trackPapers=state.trackPapers.filter(p=>p.trackId!==t.id);
+   touch();renderTrackRows();renderView();
+  },"btn small danger"));
+  row.append(copy,acts);rows.append(row);
+ }
+ const sel=$("trackPaperTrack");sel.replaceChildren();
+ for(const t of state.tracks)sel.append(new Option(t.keyword,t.id));
+}
+function openTrackDialog(){
+ requireAdmin();
+ $("trackKeyword").value="";
+ renderTrackRows();openDialog("trackDialog");
+}
+
+/* ============ 每日综述 ============ */
+function readReviews(){const l=read(key("reviews"),[]);return Array.isArray(l)?l:[]}
+function ensureReview(auto){
+ if(!readReviews().some(r=>r.date===todayISO())){
+  generateReview();
+  if(auto)toast("今日文献综述已自动生成，可在侧栏\"每日综述\"查看。");
+ }
+}
+function allKnownPapers(){
+ const seen=new Set(),out=[];
+ for(const p of trackItemsAll()){if(!seen.has(p.id)){seen.add(p.id);out.push(p)}}
+ for(const j of state.journals)for(const p of viewItems(j)){
+  if(!seen.has(p.id)){seen.add(p.id);out.push(p)}
+ }
+ return out;
+}
+function channelOf(p){
+ const s=(p.sources||[]).join(" ")+" "+(p.origin||"");
+ if(/关键词追踪/.test(s))return "关键词追踪";
+ if(/RSS/.test(s))return "RSS 订阅";
+ if(/Crossref/i.test(s))return "Crossref";
+ if(/OpenAlex/i.test(s))return "OpenAlex";
+ if(/手动/.test(s))return "手动补录";
+ if(/题录/.test(s))return "题录导入";
+ if(/HTML/.test(s))return "HTML 题录";
+ return "其他";
+}
+function generateReview(){
+ const t0=todayISO();
+ const items=allKnownPapers();
+ const days=[...Array(14)].map((_,i)=>{const d=new Date();d.setUTCDate(d.getUTCDate()-13+i);return d.toISOString().slice(0,10)});
+ const perDay=days.map(d=>({label:d.slice(5),value:items.filter(p=>dateKey(p.published||"")===d).length}));
+ const win=items.filter(p=>{const d=dateKey(p.published||"");return d>=days[0]&&d<=t0}).length;
+ const venueCount=new Map();
+ items.forEach(p=>{const v=p.journal||"";if(v)venueCount.set(v,(venueCount.get(v)||0)+1)});
+ const topVenues=[...venueCount.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8)
+  .map(([label,value])=>({label,value}));
+ const trackCounts=state.tracks.map(t=>({label:t.keyword,value:trackItems(t.id).length}))
+  .sort((a,b)=>b.value-a.value);
+ const chCount=new Map();
+ items.forEach(p=>{const c=channelOf(p);chCount.set(c,(chCount.get(c)||0)+1)});
+ const channels=[...chCount.entries()].map(([label,value])=>({label,value})).sort((a,b)=>b.value-a.value);
+ const latest=items.filter(p=>dateKey(p.published||""))
+  .sort((a,b)=>dateKey(b.published).localeCompare(dateKey(a.published))).slice(0,12)
+  .map(p=>({title:p.title,journal:p.journal||"",published:p.published||"",url:p.url||"",track:p.trackId?trackName(p.trackId):""}));
+ const last7=perDay.slice(7).reduce((s,d)=>s+d.value,0),prev7=perDay.slice(0,7).reduce((s,d)=>s+d.value,0);
+ const diff=last7-prev7,localNew=Math.max(0,trackItemsAll().length-state.trackPapers.length);
+ const rev={
+  id:"v:"+hash(t0+Date.now()),date:t0,generatedAt:new Date().toLocaleString("zh-CN"),
+  total:items.length,window:win,perDay,topVenues,trackCounts,channels,latest,
+  text:{
+   intro:"本综述由工作台每日自动汇总生成，覆盖期刊目录 "+state.journals.length+" 本、关键词论文追踪 "+state.tracks.length+" 个（共享论文 "+state.trackPapers.length+" 条，本机自动新增 "+localNew+" 条），去重后共纳入 "+items.length+" 条文献记录；近 14 天窗口内新增 "+win+" 条。图表与趋势基于全部已缓存题录计算，本机生成、不上传任何私人数据。",
+   topics:(trackCounts.length&&trackCounts[0].value?("主题分布上，\""+trackCounts[0].label+"\"当前追踪到 "+trackCounts[0].value+" 篇论文。"):"尚未设置关键词追踪，可在侧栏\"＋追踪词\"添加。")+(topVenues.length?("来源最集中的期刊 / 平台为《"+topVenues[0].label+"》（"+topVenues[0].value+" 条）。"):"")+"最新题录见下方清单，可结合收藏与已读标记安排精读。",
+   trend:"近 7 天新增 "+last7+" 条，前一个 7 天为 "+prev7+" 条（"+(diff>0?"增加 "+diff:diff<0?"减少 "+(-diff):"持平")+"）。"+(channels[0]&&channels[0].value?("主要来源渠道为 "+channels[0].label+"（"+channels[0].value+" 条）。建议持续关注三条主线：算力负荷与电网互动、算电协同调度与市场机制、数据中心灵活性的可验证交付。"):"")
+  }
+ };
+ write(key("reviews"),[...readReviews().filter(r=>r.date!==t0),rev]
+  .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,90));
+ return rev;
+}
+function svgHBars(data,color){
+ const rows=(data||[]).filter(d=>d.value>0).slice(0,8);
+ if(!rows.length)return "";
+ const w=300,h=rows.length*20+10,max=Math.max(1,...rows.map(d=>d.value));
+ let s='<svg viewBox="0 0 '+w+' '+h+'" role="img">';
+ rows.forEach((d,i)=>{
+  const bw=Math.max(3,Math.round(d.value/max*160)),y=i*20+4;
+  s+='<text x="104" y="'+(y+9)+'" text-anchor="end" font-size="8" fill="#69758a">'+escXML(String(d.label).slice(0,11))+'</text>';
+  s+='<rect x="110" y="'+y+'" width="'+bw+'" height="12" rx="3" fill="'+(color||"#7463b9")+'"/>';
+  s+='<text x="'+(112+bw)+'" y="'+(y+9)+'" font-size="8" fill="#8995a6">'+d.value+'</text>';
+ });
+ return s+"</svg>";
+}
+function svgLineChart(data){
+ const pts=(data||[]).map(d=>({label:String(d.label),value:+d.value||0}));
+ if(pts.length<2)return "";
+ const w=320,h=150,pad=28,max=Math.max(1,...pts.map(p=>p.value));
+ const step=(w-pad*2)/(pts.length-1);
+ let path="",dots="";
+ pts.forEach((p,i)=>{
+  const x=pad+i*step,y=h-pad-(p.value/max)*(h-pad*2-12);
+  path+=(i?"L":"M")+x.toFixed(1)+" "+y.toFixed(1);
+  dots+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="3" fill="#7463b9"/>';
+  dots+='<text x="'+x.toFixed(1)+'" y="'+(y-6).toFixed(1)+'" font-size="7.5" fill="#69758a" text-anchor="middle">'+p.value+'</text>';
+  dots+='<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" font-size="7" fill="#8995a6" text-anchor="middle">'+escXML(p.label)+'</text>';
+ });
+ return '<svg viewBox="0 0 '+w+' '+h+'" role="img"><path d="'+path+'" fill="none" stroke="#7463b9" stroke-width="1.6"/>'+dots+"</svg>";
+}
+function svgDonut(data){
+ const items=(data||[]).filter(d=>d.value>0),total=items.reduce((s,d)=>s+d.value,0);
+ if(!total)return "";
+ const cx=60,cy=60,r=40,r2=25;let a=-Math.PI/2,segs="",leg="";
+ items.forEach((d,i)=>{
+  const span=d.value/total*Math.PI*2,a1=a+span,large=span>Math.PI?1:0;
+  const x0=cx+r*Math.cos(a),y0=cy+r*Math.sin(a),x1=cx+r*Math.cos(a1),y1=cy+r*Math.sin(a1);
+  const xi=cx+r2*Math.cos(a1),yi=cy+r2*Math.sin(a1),xj=cx+r2*Math.cos(a),yj=cy+r2*Math.sin(a);
+  segs+='<path d="M'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+r+' '+r+' 0 '+large+' 1 '+x1.toFixed(1)+' '+y1.toFixed(1)+
+   ' L'+xi.toFixed(1)+' '+yi.toFixed(1)+' A'+r2+' '+r2+' 0 '+large+' 0 '+xj.toFixed(1)+' '+yj.toFixed(1)+
+   ' Z" fill="'+PALETTE[i%PALETTE.length]+'"/>';
+  leg+='<span><i style="background:'+PALETTE[i%PALETTE.length]+'"></i>'+escXML(d.label)+" "+d.value+"</span>";
+  a=a1;
+ });
+ return '<svg viewBox="0 0 120 120" role="img">'+segs+'</svg><div class="legend">'+leg+"</div>";
+}
+function renderReview(){
+ const list=readReviews();
+ const rev=list.find(r=>r.date===todayISO())||generateReview();
+ const wrap=el("div","revwrap");
+ const head=el("div","revhead"),ht=el("div");
+ ht.append(el("h2","","每日文献综述 · "+rev.date));
+ ht.append(el("div","revsub","生成时间："+rev.generatedAt+" · 数据范围：期刊目录 + 关键词论文追踪（本机自动汇总）"));
+ head.append(ht);
+ const acts=el("div","actions");
+ acts.append(button("重新生成",()=>{generateReview();renderReview();toast("今日综述已重新生成。")}));
+ acts.append(button("打印 / 导出 PDF",()=>safe(()=>printReview(rev)),"btn primary"));
+ head.append(acts);wrap.append(head);
+ const c1=el("div","revcard");
+ c1.append(el("h3","","一、综述概览"));
+ c1.append(el("p","",rev.text.intro));
+ wrap.append(c1);
+ const c2=el("div","revcard");
+ c2.append(el("h3","","二、图表总览"));
+ const grid=el("div","chartgrid");
+ const b1=el("div","chartbox");b1.append(el("h4","","图1 · 近14天每日新增题录"));
+ b1.insertAdjacentHTML("beforeend",svgLineChart(rev.perDay)||'<p class="hint">题录日期数据不足。</p>');
+ const b2=el("div","chartbox");b2.append(el("h4","","图2 · 来源期刊 / 平台分布 Top8"));
+ b2.insertAdjacentHTML("beforeend",svgHBars(rev.topVenues)||'<p class="hint">暂无数据。</p>');
+ const b3=el("div","chartbox");b3.append(el("h4","","图3 · 关键词追踪分布"));
+ b3.insertAdjacentHTML("beforeend",svgHBars(rev.trackCounts,"#417e68")||'<p class="hint">尚未设置追踪词。</p>');
+ const b4=el("div","chartbox");b4.append(el("h4","","图4 · 来源渠道构成"));
+ b4.insertAdjacentHTML("beforeend",svgDonut(rev.channels)||'<p class="hint">暂无数据。</p>');
+ grid.append(b1,b2,b3,b4);c2.append(grid);wrap.append(c2);
+ const c3=el("div","revcard");
+ c3.append(el("h3","","三、主题与研究趋势"));
+ c3.append(el("p","",rev.text.topics));
+ c3.append(el("p","",rev.text.trend));
+ wrap.append(c3);
+ const c4=el("div","revcard");
+ c4.append(el("h3","","四、最新题录清单（按发表日期倒序，最多 12 条）"));
+ const rl=el("div","revlist");
+ if(!rev.latest.length)rl.append(el("p","hint","暂无题录。"));
+ for(const p of rev.latest){
+  const it=el("div","revitem");
+  const t=el(p.url?"a":"span","",p.title);
+  if(p.url){t.href=p.url;t.target="_blank";t.rel="noopener noreferrer"}
+  it.append(t);
+  it.append(el("small","",[p.journal,p.published,p.track].filter(Boolean).join(" · ")));
+  rl.append(it);
+ }
+ c4.append(rl);wrap.append(c4);
+ $("papers").replaceChildren(wrap);
+ $("empty").hidden=true;$("pager").hidden=true;
+ $("total").textContent="综述日期 "+rev.date+" · 汇总 "+rev.total+" 条记录";
+ document.querySelectorAll("[data-filter]").forEach(b=>b.classList.remove("active"));
+}
+function printReview(rev){
+ const w=window.open("","_blank");
+ if(!w)throw Error("浏览器拦截了新窗口，请允许弹窗后重试。");
+ const line=svgLineChart(rev.perDay),bars=svgHBars(rev.topVenues),
+  kbars=svgHBars(rev.trackCounts,"#417e68"),donut=svgDonut(rev.channels);
+ const items=rev.latest.map(p=>'<div class="ri"><b>'+escXML(p.title)+"</b><small>"+
+  escXML([p.journal,p.published,p.track].filter(Boolean).join(" · "))+"</small></div>").join("");
+ w.document.write('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>每日文献综述 '+
+  escXML(rev.date)+'</title><style>body{font:13px/1.8 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#344054;max-width:760px;margin:26px auto;padding:0 16px}'+
+  "h1{font-size:19px}h2{font-size:14px;margin:18px 0 8px}.sub{font-size:11px;color:#8995a6}"+
+  ".grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.box{border:1px solid #e5e9f0;border-radius:8px;padding:10px}"+
+  ".box h3{font-size:11px;margin:0 0 7px;color:#69758a}.box svg{width:100%;height:auto}"+
+  ".legend{display:flex;gap:8px;flex-wrap:wrap;font-size:10px;color:#69758a}.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px}"+
+  "p{font-size:12px;line-height:1.9}.ri{padding:6px 0;border-bottom:1px dashed #e5e9f0;font-size:12px}.ri small{display:block;color:#8995a6;font-size:10px}"+
+  "@media print{body{margin:0}}</style></head><body>"+
+  "<h1>每日文献综述 · "+escXML(rev.date)+"</h1><div class=\"sub\">生成时间："+escXML(rev.generatedAt)+" · 电力小分队文献工作台</div>"+
+  "<h2>一、综述概览</h2><p>"+escXML(rev.text.intro)+"</p>"+
+  "<h2>二、图表总览</h2><div class=\"grid\">"+
+  '<div class="box"><h3>图1 · 近14天每日新增</h3>'+(line||"")+"</div>"+
+  '<div class="box"><h3>图2 · 来源期刊 / 平台 Top8</h3>'+bars+"</div>"+
+  '<div class="box"><h3>图3 · 关键词追踪分布</h3>'+kbars+"</div>"+
+  '<div class="box"><h3>图4 · 来源渠道构成</h3>'+donut+"</div></div>"+
+  "<h2>三、主题与研究趋势</h2><p>"+escXML(rev.text.topics)+"</p><p>"+escXML(rev.text.trend)+"</p>"+
+  "<h2>四、最新题录清单</h2>"+items+
+  '<div class="sub" style="margin-top:20px">电力小分队 · 每日文献综述（本机自动汇总）</div></body></html>');
+ w.document.close();w.focus();w.print();
+}
+
 /* UI */
 function renderSidebar(){
  if(dragID)return;$("journals").replaceChildren();
@@ -1578,18 +1959,44 @@ function renderSidebar(){
   }
   $("journals").append(row);
  });
- $("counts").textContent=state.journals.length+" 本期刊 · "+count+" 条私人收藏";
+ const trackHead=el("div","sidehead");
+ trackHead.append(el("span","","关键词追踪"));
+ if(isAdmin())trackHead.append(button("＋ 追踪词",openTrackDialog,"btn primary small"));
+ $("journals").append(trackHead);
+ if(!state.tracks.length)$("journals").append(el("div","nav",button("（管理员可添加追踪关键词）","","navmain")));
+ for(const t of state.tracks){
+  const row=el("div","nav"+(current==="kw:"+t.id?" selected":""));
+  const main=button("",()=>choose("kw:"+t.id),"navmain");
+  main.append(el("strong","",t.keyword),
+   el("small","",trackItems(t.id).length+" 篇论文"+(t.lastSearch?" · 检索于 "+t.lastSearch:"")));
+  row.append(main);
+  if(isAdmin())row.append(button("↻",()=>safe(()=>searchTrack(t.id,true)),"btn small"));
+  $("journals").append(row);
+ }
+ const revMain=button("",()=>choose("review"),"navmain");
+ revMain.append(el("strong","","每日综述"),el("small","","自动汇总 · "+todayISO()));
+ const revNav=el("div","nav"+(current==="review"?" selected":""));
+ revNav.append(revMain);$("journals").append(revNav);
+ $("counts").textContent=state.journals.length+" 本期刊 · "+state.tracks.length+" 个追踪词 · "+count+" 条私人收藏";
 }
 function renderHeading(){
- const j=currentJournal();
- $("journalTitle").textContent=j?.name||"我的收藏";
- $("journalMeta").textContent=j?[j.issns.join(" / "),"重复文献自动合并"].filter(Boolean).join(" · "):"私人收藏 · 自动去重 · 不上传共享配置";
+ const j=currentJournal(),kw=current.startsWith("kw:");
+ $("journalTitle").textContent=j?j.name:current==="review"?"每日文献综述":
+  kw?"关键词追踪 · "+trackName(current.slice(3)):"我的收藏";
+ $("journalMeta").textContent=j?[j.issns.join(" / "),"重复文献自动合并"].filter(Boolean).join(" · "):
+  current==="review"?"自动汇总期刊目录与关键词追踪 · 本机生成，每日更新":
+  kw?"检索范围：Crossref / OpenAlex 开放数据 + 手动补录，不限左侧期刊目录":
+  "私人收藏 · 自动去重 · 不上传共享配置";
  $("logs").hidden=!j;$("mode").hidden=!j;$("issue").hidden=!j||$("mode").value!=="issue";
+ $("kwActions").hidden=!kw;
  const selected=$("issue").value;$("issue").replaceChildren();
- for(const g of groups())$("issue").append(new Option([g.year,g.volume?"Vol. "+g.volume:"","Issue "+g.issue].filter(Boolean).join(" · ")+" · "+g.items.length+" 条",g.key));
- if([...$("issue").options].some(o=>o.value===selected))$("issue").value=selected;
+ if(j){
+  for(const g of groups())$("issue").append(new Option([g.year,g.volume?"Vol. "+g.volume:"","Issue "+g.issue].filter(Boolean).join(" · ")+" · "+g.items.length+" 条",g.key));
+  if([...$("issue").options].some(o=>o.value===selected))$("issue").value=selected;
+ }
 }
 function renderPapers(){
+ if(current==="review"){$("papers").className="";renderReview();return}
  const all=filtered(),size=state.settings.pageSize,pages=Math.max(1,Math.ceil(all.length/size));
  page=Math.max(1,Math.min(page,pages));const items=all.slice((page-1)*size,page*size),frag=document.createDocumentFragment();
  $("papers").className=grid?"grid":"";
@@ -1603,9 +2010,11 @@ function renderPapers(){
    tags.append(el("span","tag",text));
   for(const source of p.sources.length?p.sources:[p.origin])tags.append(el("span","tag source",source));
   card.append(tags);
+  if(current.startsWith("kw:")&&p.abstract)card.append(el("div","kwabs",p.abstract));
   const actions=el("div","actions");
   actions.append(button(m.favorite?"★ 已收藏":"☆ 收藏",()=>toggleMark(p,"favorite"),"btn small"+(m.favorite?" active":"")),
    button(m.read?"标为未读":"标为已读",()=>toggleMark(p,"read"),"btn small"));
+  if(current.startsWith("kw:")&&isAdmin())actions.append(button("删除",()=>deleteTrackPaper(p.id),"btn small danger"));
   if(p.url){const a=el("a","btn small","打开原文");a.href=p.url;a.target="_blank";a.rel="noopener noreferrer";actions.append(a)}
   if(p.doi)actions.append(el("span","doi","DOI: "+p.doi));
   card.append(actions);frag.append(card);
@@ -2079,6 +2488,41 @@ on("stop","click",()=>batch?.ctl.abort());
 on("applyUpdate","click",applyUpdate);
 on("logs","click",showLogs);
 on("dedup","click",cleanupDuplicates);
+on("trackScan","click",()=>searchTrack(current.slice(3),false));
+on("trackManage","click",openTrackDialog);
+on("trackForm","submit",e=>{
+ e.preventDefault();requireAdmin();
+ const kw=plain($("trackKeyword").value);if(!kw)throw Error("关键词不能为空。");
+ if(state.tracks.some(t=>norm(t.keyword)===norm(kw)))throw Error("该关键词已在追踪。");
+ if(state.tracks.length>=50)throw Error("最多 50 个追踪关键词。");
+ const t={id:"k:"+uid(),keyword:kw,lastSearch:""};
+ state.tracks.push(t);renderTrackRows();
+ toast("已添加关键词，正在检索 Crossref / OpenAlex…");
+ safe(async()=>{
+  const n=await searchTrack(t.id,true);
+  renderTrackRows();
+  toast("检索完成：新增 "+n+" 条到管理员草稿，点击\"保存到 GitHub\"发布。");
+ });
+ $("trackKeyword").value="";
+});
+on("trackPaperForm","submit",e=>{
+ e.preventDefault();requireAdmin();
+ const trackId=$("trackPaperTrack").value;
+ if(!state.tracks.some(x=>x.id===trackId))throw Error("请先添加追踪关键词。");
+ const title=plain($("trackPaperTitle").value);if(!title)throw Error("标题不能为空。");
+ const link=$("trackPaperLink").value.trim(),d=doi(link),url=d?"":urlOf(link);
+ if(link&&!d&&!url)throw Error("DOI 或链接无效。");
+ const paper={...cleanPaper({id:d||"kw:"+hash(trackId+"|"+norm(title)),doi:d,title,
+  authors:$("trackPaperAuthors").value.split(/;；\s*/).map(plain).filter(Boolean),
+  journal:plain($("trackPaperJournal").value)||"手动补录",
+  published:dateValue($("trackPaperDate").value),url,
+  origin:"关键词追踪 · 手动补录",abstract:$("trackPaperAbstract").value}),trackId};
+ state.trackPapers=deduplicate([...state.trackPapers,paper]).items.slice(0,800);
+ touch();renderTrackRows();
+ if(current==="kw:"+trackId)takeSnapshot();
+ renderView();
+ toast("论文已保存到管理员草稿；点击\"保存到 GitHub\"发布。");
+});
 on("query","input",()=>{clearTimeout(queryTimer);queryTimer=setTimeout(()=>{page=1;renderPapers()},120)});
 on("mode","change",()=>{page=1;renderHeading();renderPapers();$("scroll").scrollTop=0});
 on("issue","change",()=>{page=1;renderPapers();$("scroll").scrollTop=0});
@@ -2195,6 +2639,8 @@ async function boot(){
   booting=false;renderControls();
   post({type:"ping"});setTimeout(()=>post({type:"ping"}),700);setTimeout(()=>post({type:"ping"}),1800);
   safe(()=>loadPublic(false));
+  safe(()=>ensureReview(true));
+  safe(()=>autoTrackScan());
   setInterval(()=>safe(autoTick),1000);
   document.addEventListener("visibilitychange",()=>{
    if(!document.hidden){post({type:"ping"});safe(autoTick)}
